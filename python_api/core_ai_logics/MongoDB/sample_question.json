@@ -1,0 +1,434 @@
+[
+    {
+        "question": "What is the total approved amount?",
+        "query": [
+            {
+                "$group": {
+                    "_id": null,
+                    "totalApprovedAmount": {
+                        "$sum": "$Approved Amount"
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "question": "How much has been reimbursed to policyholders/providers?",
+        "query": [
+            {
+                "$match": {
+                    "Reimbursement": {
+                        "$in": ["YES", "Yes"]
+                    }
+                }
+            },
+            {
+                "$group": {
+                    "_id": null,
+                    "totalReimbursed": {
+                        "$sum": "$Approved Amount"
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "question": "What is the average claim size per product?",
+        "query": [
+            {
+                "$group": {
+                    "_id": "$Product",
+                    "averageClaimSize": {
+                        "$avg": "$Claimed Amount"
+                    },
+                    "totalClaims": {
+                        "$sum": 1
+                    }
+                }
+            },
+            {
+                "$sort": {
+                    "averageClaimSize": -1
+                }
+            }
+        ]
+    },
+    {
+        "question": "What is the claim approval rate and how has it trended over time?",
+        "query": [
+            {
+                "$addFields": {
+                    "admissionDateParsed": {
+                        "$dateFromString": {
+                            "dateString": "$Admission Date",
+                            "format": "%d-%m-%Y"
+                        }
+                    }
+                }
+            },
+            {
+                "$group": {
+                    "_id": {
+                        "$dateToString": {
+                            "format": "%Y-%m",
+                            "date": "$admissionDateParsed"
+                        }
+                    },
+                    "totalClaimed": {
+                        "$sum": "$Claimed Amount"
+                    },
+                    "totalApproved": {
+                        "$sum": "$Approved Amount"
+                    }
+                }
+            },
+            {
+                "$addFields": {
+                    "approvalRate": {
+                        "$cond": [
+                            {
+                                "$eq": ["$totalClaimed", 0]
+                            },
+                            0,
+                            {
+                                "$divide": ["$totalApproved", "$totalClaimed"]
+                            }
+                        ]
+                    }
+                }
+            },
+            {
+                "$sort": {
+                    "_id": 1
+                }
+            }
+        ]
+    },
+    {
+        "question": "What is the total amount denied, and which products contributed most?",
+        "query": [
+            {
+                "$group": {
+                    "_id": "$Product",
+                    "totalDenied": {
+                        "$sum": "$Denied Amount"
+                    },
+                    "count": {
+                        "$sum": 1
+                    }
+                }
+            },
+            {
+                "$sort": {
+                    "totalDenied": -1
+                }
+            }
+        ]
+    },
+    {
+        "question": "What is the average processing time per claim from admission to settlement?",
+        "query": [
+            {
+                "$addFields": {
+                    "admissionDate": {
+                        "$dateFromString": {
+                            "dateString": "$Admission Date",
+                            "format": "%d-%m-%Y"
+                        }
+                    },
+                    "settledDate": {
+                        "$dateFromString": {
+                            "dateString": "$SettledDate",
+                            "format": "%d-%m-%Y"
+                        }
+                    }
+                }
+            },
+            {
+                "$addFields": {
+                    "processingDays": {
+                        "$divide": [
+                            {
+                                "$subtract": ["$settledDate", "$admissionDate"]
+                            },
+                            86400000
+                        ]
+                    }
+                }
+            },
+            {
+                "$group": {
+                    "_id": null,
+                    "avgProcessingDays": {
+                        "$avg": "$processingDays"
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "question": "How many claims are still pending approval, and what is their total value?",
+        "query": [
+            {
+                "$match": {
+                    "Pending Status": {
+                        "$eq": 1
+                    }
+                }
+            },
+            {
+                "$group": {
+                    "_id": null,
+                    "pendingClaims": {
+                        "$sum": 1
+                    },
+                    "totalPendingValue": {
+                        "$sum": "$Claimed Amount"
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "question": "What is the average time to approve a claim?",
+        "query": [
+            {
+                "$addFields": {
+                    "admissionDate": {
+                        "$dateFromString": {
+                            "dateString": "$Admission Date",
+                            "format": "%d-%m-%Y"
+                        }
+                    },
+                    "processedDate": {
+                        "$dateFromString": {
+                            "dateString": "$ProcessedDate",
+                            "format": "%d-%m-%Y"
+                        }
+                    }
+                }
+            },
+            {
+                "$addFields": {
+                    "approvalDays": {
+                        "$divide": [
+                            {
+                                "$subtract": ["$processedDate", "$admissionDate"]
+                            },
+                            86400000
+                        ]
+                    }
+                }
+            },
+            {
+                "$group": {
+                    "_id": null,
+                    "avgApprovalDays": {
+                        "$avg": "$approvalDays"
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "question": "How many claims were non-network, and what is their cost impact?",
+        "query": [
+            {
+                "$match": {
+                    "Non-Network Provider": {
+                        "$in": ["YES", "Yes"]
+                    }
+                }
+            },
+            {
+                "$group": {
+                    "_id": null,
+                    "nonNetworkClaims": {
+                        "$sum": 1
+                    },
+                    "totalNonNetworkCost": {
+                        "$sum": "$Claimed Amount"
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "question": "Are there any late settlements beyond DueDate, and what is the total financial exposure?",
+        "query": [
+            {
+                "$addFields": {
+                    "processedDate": {
+                        "$dateFromString": {
+                            "dateString": "$ProcessedDate",
+                            "format": "%d-%m-%Y"
+                        }
+                    },
+                    "dueDate": {
+                        "$dateFromString": {
+                            "dateString": "$DueDate",
+                            "format": "%d-%m-%Y"
+                        }
+                    }
+                }
+            },
+            {
+                "$match": {
+                    "$expr": {
+                        "$gt": ["$processedDate", "$dueDate"]
+                    }
+                }
+            },
+            {
+                "$group": {
+                    "_id": null,
+                    "lateClaims": {
+                        "$sum": 1
+                    },
+                    "financialExposure": {
+                        "$sum": "$Claimed Amount"
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "question": "Which providers generate the most claims?",
+        "query": [
+            {
+                "$group": {
+                    "_id": "$Provider Name",
+                    "claimCount": {
+                        "$sum": 1
+                    }
+                }
+            },
+            {
+                "$sort": {
+                    "claimCount": -1
+                }
+            },
+            {
+                "$limit": 10
+            }
+        ]
+    },
+    {
+        "question": "Give me the trend for Jan, Feb, March, and April 2024 for the policy claims.",
+        "query": [
+            {
+                "$addFields": {
+                    "parsedAdmissionDate": {
+                        "$dateFromString": {
+                            "dateString": "$Admission Date",
+                            "format": "%d-%m-%Y",
+                            "onError": null,
+                            "onNull": null
+                        }
+                    }
+                }
+            },
+            {
+                "$match": {
+                    "$expr": {
+                        "$and": [
+                            {
+                                "$eq": [
+                                    {
+                                        "$year": "$parsedAdmissionDate"
+                                    },
+                                    2024
+                                ]
+                            },
+                            {
+                                "$in": [
+                                    {
+                                        "$month": "$parsedAdmissionDate"
+                                    },
+                                    [1, 2, 3, 4]
+                                ]
+                            }
+                        ]
+                    }
+                }
+            },
+            {
+                "$group": {
+                    "_id": {
+                        "month": {
+                            "$month": "$parsedAdmissionDate"
+                        }
+                    },
+                    "totalClaims": {
+                        "$sum": 1
+                    },
+                    "totalClaimedAmount": {
+                        "$sum": "$Claimed Amount"
+                    },
+                    "totalApprovedAmount": {
+                        "$sum": "$Approved Amount"
+                    },
+                    "avgClaimAmount": {
+                        "$avg": "$Claimed Amount"
+                    }
+                }
+            },
+            {
+                "$sort": {
+                    "_id.month": 1
+                }
+            },
+            {
+                "$addFields": {
+                    "monthName": {
+                        "$switch": {
+                            "branches": [
+                                {
+                                    "case": {
+                                        "$eq": ["$_id.month", 1]
+                                    },
+                                    "then": "January"
+                                },
+                                {
+                                    "case": {
+                                        "$eq": ["$_id.month", 2]
+                                    },
+                                    "then": "February"
+                                },
+                                {
+                                    "case": {
+                                        "$eq": ["$_id.month", 3]
+                                    },
+                                    "then": "March"
+                                },
+                                {
+                                    "case": {
+                                        "$eq": ["$_id.month", 4]
+                                    },
+                                    "then": "April"
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            {
+                "$project": {
+                    "_id": 0,
+                    "month": "$_id.month",
+                    "monthName": 1,
+                    "totalClaims": 1,
+                    "totalClaimedAmount": {
+                        "$round": ["$totalClaimedAmount", 2]
+                    },
+                    "totalApprovedAmount": {
+                        "$round": ["$totalApprovedAmount", 2]
+                    },
+                    "avgClaimAmount": {
+                        "$round": ["$avgClaimAmount", 2]
+                    }
+                }
+            }
+        ]
+    }
+]

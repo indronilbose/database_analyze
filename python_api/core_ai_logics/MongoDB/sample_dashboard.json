@@ -1,0 +1,885 @@
+{
+  "questions": [
+    {
+      "question_id": 1,
+      "question": "Show me the claims dashboard",
+      "answer": [
+        {
+          "type": "card",
+          "title": "Total Claimed Amount",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": null,
+                "totalClaimedAmount": {
+                  "$sum": "$Claimed Amount"
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "totalClaimedAmount": 1
+              }
+            }
+          ]
+        },
+        {
+          "type": "card",
+          "title": "Total Approved Amount",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": null,
+                "totalApprovedAmount": {
+                  "$sum": "$Approved Amount"
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "totalApprovedAmount": 1
+              }
+            }
+          ]
+        },
+        {
+          "type": "card",
+          "title": "Reimbursement Amount",
+          "pipeline": [
+            {
+              "$match": {
+                "Reimbursement": "YES"
+              }
+            },
+            {
+              "$group": {
+                "_id": null,
+                "totalReimbursementAmount": {
+                  "$sum": "$Claimed Amount"
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "totalReimbursementAmount": 1
+              }
+            }
+          ]
+        },
+        {
+          "type": "card",
+          "title": "Total Denied Amount",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": null,
+                "totalDeniedAmount": {
+                  "$sum": "$Denied Amount"
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "totalDeniedAmount": 1
+              }
+            }
+          ]
+        },
+        {
+          "type": "card",
+          "title": "Average Claimed Amount",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": null,
+                "avgClaimedAmount": {
+                  "$avg": "$Claimed Amount"
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "avgClaimedAmount": 1
+              }
+            }
+          ]
+        },
+        {
+          "type": "card",
+          "title": "Claim Approval Rate (%)",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": null,
+                "totalClaimed": {
+                  "$sum": "$Claimed Amount"
+                },
+                "totalApproved": {
+                  "$sum": "$Approved Amount"
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "claimApprovalRatePercent": {
+                  "$multiply": [
+                    {
+                      "$divide": [
+                        "$totalApproved",
+                        "$totalClaimed"
+                      ]
+                    },
+                    100
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "card",
+          "title": "Average Approved Amount",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": null,
+                "avgApprovedAmount": {
+                  "$avg": "$Approved Amount"
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "avgApprovedAmount": 1
+              }
+            }
+          ]
+        },
+        {
+          "type": "card",
+          "title": "Correction Amount Rate (%)",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": null,
+                "totalCorrection": {
+                  "$sum": "$CorrectionAmount"
+                },
+                "totalClaimed": {
+                  "$sum": "$Claimed Amount"
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "correctionAmountRatePercent": {
+                  "$multiply": [
+                    {
+                      "$divide": [
+                        "$totalCorrection",
+                        "$totalClaimed"
+                      ]
+                    },
+                    100
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "line",
+          "title": "Claimed Amount by Month",
+          "pipeline": [
+            {
+              "$project": {
+                "month": {
+                  "$dateToString": {
+                    "format": "%Y-%m",
+                    "date": {
+                      "$dateFromString": {
+                        "dateString": "$Admission Date",
+                        "format": "%d-%m-%Y"
+                      }
+                    }
+                  }
+                },
+                "ClaimedAmount": "$Claimed Amount"
+              }
+            },
+            {
+              "$group": {
+                "_id": "$month",
+                "totalClaimedAmount": {
+                  "$sum": "$ClaimedAmount"
+                }
+              }
+            },
+            {
+              "$sort": {
+                "_id": 1
+              }
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "title": "Product Names and Total Denied Amount",
+          "pipeline": [
+            {
+              "$match": {
+                "Declined": "YES"
+              }
+            },
+            {
+              "$group": {
+                "_id": "$Product",
+                "totalDeniedAmount": {
+                  "$sum": "$Denied Amount"
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "productName": "$_id",
+                "totalDeniedAmount": {
+                  "$round": [
+                    "$totalDeniedAmount",
+                    2
+                  ]
+                }
+              }
+            },
+            {
+              "$sort": {
+                "totalDeniedAmount": -1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": 2,
+      "question": "Show me dashboard for Compliance / Penalty KPIs",
+      "answer": [
+        {
+          "type": "card",
+          "title": "Penalty Claims",
+          "pipeline": [
+            {
+              "$match": {
+                "Penalty Flag": 1
+              }
+            },
+            {
+              "$group": {
+                "_id": null,
+                "totalPenaltyClaims": {
+                  "$sum": 1
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "totalPenaltyClaims": 1
+              }
+            }
+          ]
+        },
+        {
+          "type": "card",
+          "title": "Authorization Compliance %",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": null,
+                "totalClaims": {
+                  "$sum": 1
+                },
+                "compliantClaims": {
+                  "$sum": {
+                    "$cond": [
+                      {
+                        "$in": [
+                          "$Authorization Note",
+                          [
+                            "Auto-approved",
+                            "Approved by admin",
+                            "Requires review"
+                          ]
+                        ]
+                      },
+                      1,
+                      0
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "authorizationCompliancePercent": {
+                  "$round": [
+                    {
+                      "$multiply": [
+                        {
+                          "$divide": [
+                            "$compliantClaims",
+                            "$totalClaims"
+                          ]
+                        },
+                        100
+                      ]
+                    },
+                    2
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "bar",
+          "title": "Penalty Claims by Provider Name",
+          "pipeline": [
+            {
+              "$match": {
+                "Penalty Flag": {
+                  "$gt": 0
+                }
+              }
+            },
+            {
+              "$group": {
+                "_id": "$Provider Name",
+                "penaltyClaims": {
+                  "$sum": 1
+                }
+              }
+            },
+            {
+              "$sort": {
+                "penaltyClaims": -1
+              }
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "title": "Providers Name with Authorization Compliance",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": "$Provider Name",
+                "totalClaims": {
+                  "$sum": 1
+                },
+                "compliantClaims": {
+                  "$sum": {
+                    "$cond": [
+                      {
+                        "$in": [
+                          "$Authorization Note",
+                          [
+                            "Auto-approved",
+                            "Approved by admin",
+                            "Requires review"
+                          ]
+                        ]
+                      },
+                      1,
+                      0
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "providerName": "$_id",
+                "AuthorizationCompliancePercent": {
+                  "$round": [
+                    {
+                      "$multiply": [
+                        {
+                          "$divide": [
+                            "$compliantClaims",
+                            "$totalClaims"
+                          ]
+                        },
+                        100
+                      ]
+                    },
+                    2
+                  ]
+                }
+              }
+            },
+            {
+              "$sort": {
+                "AuthorizationCompliancePercent": -1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": 3,
+      "question": "Show me dashboard for provider and network",
+      "answer": [
+        {
+          "type": "card",
+          "title": "Non Network Provider Claims",
+          "pipeline": [
+            {
+              "$match": {
+                "Non-Network Provider": "YES"
+              }
+            },
+            {
+              "$group": {
+                "_id": null,
+                "totalNonNetworkClaims": {
+                  "$sum": 1
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "totalNonNetworkClaims": 1
+              }
+            }
+          ]
+        },
+        {
+          "type": "card",
+          "title": "Pending Claims Exposure",
+          "pipeline": [
+            {
+              "$match": {
+                "Pending Status": {
+                  "$gt": 0
+                }
+              }
+            },
+            {
+              "$group": {
+                "_id": null,
+                "pendingExposure": {
+                  "$sum": "$Claimed Amount"
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "pendingExposure": 1
+              }
+            }
+          ]
+        },
+        {
+          "type": "vertical_bar",
+          "title": "Claim Amount by Department Section",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": "$Department Section",
+                "totalClaimedAmount": {
+                  "$sum": "$Claimed Amount"
+                }
+              }
+            },
+            {
+              "$sort": {
+                "totalClaimedAmount": -1
+              }
+            }
+          ]
+        },
+        {
+          "type": "vertical_bar",
+          "title": "Denied Amount by Provider Name",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": "$Provider Name",
+                "totalDeniedAmount": {
+                  "$sum": "$Denied Amount"
+                }
+              }
+            },
+            {
+              "$sort": {
+                "totalDeniedAmount": -1
+              }
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "title": "Provider Name, Total Claims Processed, Total Claimed Amount",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": "$Provider Name",
+                "totalClaimsProcessed": {
+                  "$sum": 1
+                },
+                "totalClaimedAmount": {
+                  "$sum": "$Claimed Amount"
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "providerName": "$_id",
+                "totalClaimsProcessed": 1,
+                "totalClaimedAmount": {
+                  "$round": [
+                    "$totalClaimedAmount",
+                    2
+                  ]
+                }
+              }
+            },
+            {
+              "$sort": {
+                "totalClaimedAmount": -1
+              }
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "title": "Provider Name and Average Settlement per Provider",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": "$Provider Name",
+                "averageSettlement": {
+                  "$sum": "$Approved Amount"
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "providerName": "$_id",
+                "averageSettlement": {
+                  "$round": [
+                    "$averageSettlement",
+                    2
+                  ]
+                }
+              }
+            },
+            {
+              "$sort": {
+                "averageSettlement": -1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": 4,
+      "question": "Show me dashboard for policy and customers",
+      "answer": [
+        {
+          "type": "card",
+          "title": "Average Policy Coverage",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": null,
+                "averagePolicyCoverage": {
+                  "$avg": "$Claimed Amount"
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "averagePolicyCoverage": 1
+              }
+            }
+          ]
+        },
+        {
+          "type": "card",
+          "title": "Claim per Policy",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": "$Policy ID",
+                "totalClaims": {
+                  "$sum": 1
+                }
+              }
+            },
+            {
+              "$group": {
+                "_id": null,
+                "averageClaimsPerPolicy": {
+                  "$avg": "$totalClaims"
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "averageClaimsPerPolicy": 1
+              }
+            }
+          ]
+        },
+        {
+          "type": "bar",
+          "title": "Claims Processed by Product Name",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": "$Product",
+                "totalClaims": {
+                  "$sum": 1
+                },
+                "totalClaimedAmount": {
+                  "$sum": "$Claimed Amount"
+                }
+              }
+            },
+            {
+              "$sort": {
+                "totalClaims": -1
+              }
+            }
+          ]
+        },
+        {
+          "type": "vertical_bar",
+          "title": "Claims Processed by Gender",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": "$Gender",
+                "totalClaims": {
+                  "$sum": 1
+                },
+                "totalClaimedAmount": {
+                  "$sum": "$Claimed Amount"
+                }
+              }
+            },
+            {
+              "$sort": {
+                "totalClaims": -1
+              }
+            }
+          ]
+        },
+        {
+          "type": "pie",
+          "title": "Claims by Product Class",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": "$Product Class",
+                "totalClaims": {
+                  "$sum": 1
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "Product Class": "$_id",
+                "totalClaims": 1
+              }
+            }
+          ]
+        },
+        {
+          "type": "bar",
+          "title": "Claims Processed by Nationality",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": "$Nationality",
+                "totalClaims": {
+                  "$sum": 1
+                },
+                "totalClaimedAmount": {
+                  "$sum": "$Claimed Amount"
+                }
+              }
+            },
+            {
+              "$sort": {
+                "totalClaims": -1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "question_id": 5,
+      "question": "Show me dashboard for Invoice / Purchase order KPIs",
+      "answer": [
+        {
+          "type": "card",
+          "title": "Total Invoice Amount",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": null,
+                "totalInvoiceAmount": {
+                  "$sum": "$Invoice Amount"
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "totalInvoiceAmount": 1
+              }
+            }
+          ]
+        },
+        {
+          "type": "card",
+          "title": "Average Invoice Amount",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": null,
+                "averageInvoiceAmount": {
+                  "$avg": "$Invoice Amount"
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "averageInvoiceAmount": 1
+              }
+            }
+          ]
+        },
+        {
+          "type": "card",
+          "title": "PO Coverage Rate",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": null,
+                "totalClaims": {
+                  "$sum": 1
+                },
+                "coveredClaims": {
+                  "$sum": {
+                    "$cond": [
+                      {
+                        "$and": [
+                          {
+                            "$ifNull": [
+                              "$P.O.ID",
+                              false
+                            ]
+                          },
+                          {
+                            "$ne": [
+                              "$P.O.ID",
+                              ""
+                            ]
+                          }
+                        ]
+                      },
+                      1,
+                      0
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "$project": {
+                "_id": 0,
+                "POCoverageRate": {
+                  "$multiply": [
+                    {
+                      "$divide": [
+                        "$coveredClaims",
+                        "$totalClaims"
+                      ]
+                    },
+                    100
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "vertical_bar",
+          "title": "Invoice Amount by Product Name",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": "$Product",
+                "totalInvoiceAmount": {
+                  "$sum": "$Invoice Amount"
+                }
+              }
+            },
+            {
+              "$sort": {
+                "totalInvoiceAmount": -1
+              }
+            },
+            {
+              "$limit": 15
+            }
+          ]
+        },
+        {
+          "type": "vertical_bar",
+          "title": "Invoice Amount by Claim Source",
+          "pipeline": [
+            {
+              "$group": {
+                "_id": "$claim Source",
+                "totalInvoiceAmount": {
+                  "$sum": "$Invoice Amount"
+                }
+              }
+            },
+            {
+              "$sort": {
+                "totalInvoiceAmount": -1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
